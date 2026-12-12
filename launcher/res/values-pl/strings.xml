@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ekran główny</string>
+
+    <!-- Pigułki w prawym górnym rogu -->
+    <string name="inputs">Źródła</string>
+    <string name="wifi">Wi-Fi</string>
+    <string name="settings">Ustawienia</string>
+
+    <!-- Stan sieci -->
+    <string name="offline">Brak sieci</string>
+    <string name="ethernet">Ethernet</string>
+    <string name="online">Połączono</string>
+
+    <!-- Menu źródeł -->
+    <string name="live_tv">Telewizja</string>
+    <string name="all_sources">Wszystkie źródła…</string>
+
+    <!-- Nagłówek nad siatką aplikacji -->
+    <string name="all_apps">Wszystkie aplikacje</string>
+
+    <!-- Polish has no separate morning/afternoon greeting; "Dobranoc" is a farewell, so night uses the evening one. -->
+    <string name="greeting_night">Dobry wieczór</string>
+    <string name="greeting_morning">Dzień dobry</string>
+    <string name="greeting_afternoon">Dzień dobry</string>
+    <string name="greeting_evening">Dobry wieczór</string>
+</resources>

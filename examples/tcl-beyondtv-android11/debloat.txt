@@ -1,0 +1,39 @@
+# TCL BeyondTV, Android TV 11 (classic Android TV launcher, not Google TV), build PPR1.180610.011
+# Apply: tools/disable.sh examples/tcl-beyondtv-android11/debloat.txt   Undo: tools/restore.sh <same file>
+#   (this set's stock launcher: STOCK_LAUNCHER=com.google.android.tvlauncher/.MainActivity)
+# Everything is DISABLED for user 0, never uninstalled.
+# This household keeps: Chromecast, Netflix, Play Games, firmware updates (com.tcl.versionUpdateApp).
+# Not used here: screen mirroring, USB media, voice search, Prime Video, YouTube Music.
+
+# TCL telemetry, accounts and ads
+com.tcl.bi                         # TCL BI analytics / telemetry
+com.tcl.usercenter                 # TCL account / phone binding
+com.tcl.messagebox                 # TCL promo message popups
+com.tcl.esticker                   # on-screen promo stickers
+com.tcl.partnercustomizer          # partner app rows / promos (also the remote's T-key promo page)
+com.tcl.overseasappshow            # promoted-app showcase
+
+# TCL content tabs
+com.tcl.waterfall.overseas         # the "TCL" content tab
+com.tcl.tv.tclhome_passive
+
+# TCL background clutter
+com.tcl.guard                      # cleaner / "TV guard"
+com.tcl.notereminder
+
+# Google extras
+com.google.android.tvrecommendations   # feeds the sponsored "Watch in …" rows on the stock launcher
+com.google.android.videos              # Google TV / Play Movies
+com.google.android.feedback
+
+# Features this household doesn't use
+com.tcl.miracast                   # screen mirroring
+com.tcl.MultiScreenInteraction_TV  # T-Cast
+com.tcl.ui_mediaCenter             # USB media player
+com.google.android.katniss         # voice search
+com.google.android.tv.assistant    # Google Assistant
+com.tcl.assistant                  # TCL voice assistant
+
+# Preinstalled apps this household doesn't use
+com.amazon.amazonvideo.livingroom  # Prime Video
+com.google.android.youtube.tvmusic # YouTube Music
