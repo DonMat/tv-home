@@ -44,6 +44,10 @@ launcher/build-and-install.sh                               # build + install th
 
 Undo everything with `tools/restore.sh <the same list>`.
 
+The build script reads a few environment variables: `STOCK_LAUNCHER` (classic Android TV sets use
+`com.google.android.tvlauncher/.MainActivity`; the default is Google TV's), `JAVA_HOME`, `ANDROID_HOME`
+and `BUILD_TOOLS` (set `BUILD_TOOLS=35.0.0` if `d8` from 34.0.0 crashes on JDK 21 class files).
+
 ## What's here
 
 | Path | What it is |
@@ -63,10 +67,15 @@ Undo everything with `tools/restore.sh <the same list>`.
   dropdown; the remote's Menu key opens it too), **Wi-Fi** (shows the network name) and **Settings**.
 - A dock of your favourite apps. The focused app's name appears above it over a glow coloured from
   its banner. Press Down for every other app in a grid.
+- The Wi-Fi pill shows the network name, or **Ethernet** / **Offline**. It reads the connection
+  state from `ConnectivityManager`, so it stays right even when Android hides the SSID (Location off).
+- The UI follows the TV's language: English and Polish are built in. To add one, copy
+  `launcher/res/values/strings.xml` to `launcher/res/values-<lang>/strings.xml` and translate it.
 - 12 nature photos crossfade every 10 minutes, with a scrim so text stays readable. To use your own
   photos, put 1920×1080 JPEGs in `launcher/my-wallpapers/` (git-ignored, so they never get committed)
   and rebuild. Credits for the defaults are in `launcher/WALLPAPER-CREDITS.md`.
-- Deterministic D-pad focus, remembers the last tile, picks up newly installed apps on return.
+- Deterministic D-pad focus, remembers the last tile (also after pressing Home from inside an app),
+  picks up newly installed apps on return.
 
 Change the dock: edit `config.xml`, then run `launcher/build-and-install.sh`.
 
@@ -91,7 +100,23 @@ Change the dock: edit `config.xml`, then run `launcher/build-and-install.sh`.
 
 Android TV and Google TV: TCL, Xiaomi/Redmi, Hisense, Sony, OnePlus, Realme, Nvidia Shield,
 Chromecast with Google TV and most others. Not Samsung (Tizen), LG (webOS) or Fire TV.
-Tested on: TCL Google TV (Android 11). Add yours to `examples/`.
+Tested on: TCL Google TV (Android 11) and TCL BeyondTV (classic Android TV 11). Add yours to `examples/`.
+
+## Recent changes
+
+- **Translatable UI.** All on-screen text moved to `res/values/strings.xml`, with a Polish translation
+  in `res/values-pl/`. AM/PM and the date follow the system locale.
+- **Your own wallpapers.** JPEGs in `launcher/my-wallpapers/` (git-ignored) replace the default set at
+  build time; the defaults in `assets/wallpapers/` are untouched.
+- **Reliable network pill.** Online/offline comes from `ConnectivityManager` plus a network callback,
+  so it no longer shows "Offline" while connected with Location off, or right after boot. Ethernet is
+  shown as such.
+- **Home from inside an app** returns to the last focused tile instead of jumping to the first dock app.
+- **New debloat list** for TCL BeyondTV on classic Android TV 11:
+  [examples/tcl-beyondtv-android11/debloat.txt](examples/tcl-beyondtv-android11/debloat.txt).
+- **Build tweaks.** `BUILD_TOOLS` can be overridden (35.0.0 for JDK 21).
+- **Dock config** in `config.xml` now lists this household's apps (YouTube, Disney+, Polsat Go,
+  TVP VOD, Live TV); adjust it for yours.
 
 ## Credits
 
