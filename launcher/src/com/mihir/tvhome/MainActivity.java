@@ -97,6 +97,17 @@ public class MainActivity extends Activity {
     private int glowColor = 0xFF3A3A3A;
     private ValueAnimator glowAnim;
     private int lastFocusedId = View.NO_ID;
+    private boolean resumed;  // true while the launcher is in front
+    // Refreshes the network pill the moment the default network appears or goes. The Wi-Fi broadcast alone
+    // can arrive before ConnectivityManager has a default network (e.g. right after boot), leaving "Offline".
+    private final android.net.ConnectivityManager.NetworkCallback netCallback =
+            new android.net.ConnectivityManager.NetworkCallback() {
+        @Override public void onAvailable(android.net.Network n) { handler.post(() -> updateWifi()); }
+        @Override public void onLost(android.net.Network n) { handler.post(() -> updateWifi()); }
+        @Override public void onCapabilitiesChanged(android.net.Network n, android.net.NetworkCapabilities c) {
+            handler.post(() -> updateWifi());
+        }
+    };
     private boolean firstShow = true;
     private int packageSeq;
     private PopupWindow inputsPopup;
@@ -136,11 +147,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         IntentFilter tf = new IntentFilter(Intent.ACTION_TIME_TICK);
         tf.addAction(Intent.ACTION_TIME_CHANGED);
         tf.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         tf.addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION);
         registerReceiver(tick, tf);
+        ((android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).registerDefaultNetworkCallback(netCallback);
         updateClock();
         updateWifi();
         View last = lastFocusedId == View.NO_ID ? null : findViewById(lastFocusedId);
@@ -157,8 +170,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        resumed = false;
         handler.removeCallbacks(rotateWallpaper);
         unregisterReceiver(tick);
+        ((android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCallback);
         if (inputsPopup != null) inputsPopup.dismiss();
     }
 
@@ -172,6 +187,8 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         // Home pressed while already home: jump back to the first dock app.
+        // Home pressed from inside an app also lands here (singleTask): keep the last tile then.
+        if (!resumed) return;
         if (inputsPopup != null) inputsPopup.dismiss();
         if (!dockCards.isEmpty()) dockCards.get(0).requestFocus();
         scroll.smoothScrollTo(0, 0);
@@ -257,7 +274,7 @@ public class MainActivity extends Activity {
         bottom.addView(dockRow, new LinearLayout.LayoutParams(-1, -2));
 
         appsLabel = text(11, "sans-serif-medium", 0x99FFFFFF);
-        appsLabel.setText("ALL APPS");
+        appsLabel.setText(getString(R.string.all_apps).toUpperCase(Locale.getDefault()));
         appsLabel.setLetterSpacing(0.22f);
         content.addView(appsLabel, llp(-2, -2, dp(68), dp(8), 0, dp(18)));
 
@@ -301,11 +318,11 @@ public class MainActivity extends Activity {
         LinearLayout right = new LinearLayout(this);
         right.setGravity(Gravity.CENTER_VERTICAL);
         right.setClipChildren(false);
-        TextView inputs = pill("Inputs", "⇥");
+        TextView inputs = pill(getString(R.string.inputs), "⇥");
         inputs.setOnClickListener(v -> showInputs(v));
-        wifiPill = pill("Wi-Fi", "◉");
+        wifiPill = pill(getString(R.string.wifi), "◉");
         wifiPill.setOnClickListener(v -> launch(new Intent(Settings.ACTION_WIFI_SETTINGS)));
-        TextView settings = pill("Settings", "⚙");
+        TextView settings = pill(getString(R.string.settings), "⚙");
         settings.setOnClickListener(v -> launch(new Intent(Settings.ACTION_SETTINGS)));
         for (TextView p : new TextView[]{inputs, wifiPill, settings}) {
             right.addView(p, llp(-2, dp(30), dp(10), 0, 0, 0));
@@ -561,10 +578,10 @@ public class MainActivity extends Activity {
                 if (!launch(i)) openPackage(inputPickerPkg);
             }));
         }
-        if (isInstalled(liveTvPkg)) rows.add(inputRow("Live TV", () -> openPackage(liveTvPkg)));
-        if (inputs.isEmpty() && isInstalled(inputPickerPkg)) rows.add(inputRow("All sources…", () -> openPackage(inputPickerPkg)));
+        if (isInstalled(liveTvPkg)) rows.add(inputRow(getString(R.string.live_tv), () -> openPackage(liveTvPkg)));
+        if (inputs.isEmpty() && isInstalled(inputPickerPkg)) rows.add(inputRow(getString(R.string.all_sources), () -> openPackage(inputPickerPkg)));
 
-        if (rows.isEmpty()) rows.add(inputRow("Settings", () -> launch(new Intent(Settings.ACTION_SETTINGS))));
+        if (rows.isEmpty()) rows.add(inputRow(getString(R.string.settings), () -> launch(new Intent(Settings.ACTION_SETTINGS))));
         for (TextView r : rows) {
             r.setOnClickListener(v -> { pw.dismiss(); ((Runnable) v.getTag()).run(); });
             list.addView(r, new LinearLayout.LayoutParams(-1, dp(36)));
@@ -614,21 +631,29 @@ public class MainActivity extends Activity {
     private void updateClock() {
         Calendar now = Calendar.getInstance();
         int h = now.get(Calendar.HOUR_OF_DAY);
-        greeting.setText(h < 5 ? "GOOD NIGHT" : h < 12 ? "GOOD MORNING" : h < 17 ? "GOOD AFTERNOON" : "GOOD EVENING");
+        greeting.setText(getString(h < 5 ? R.string.greeting_night : h < 12 ? R.string.greeting_morning
+                : h < 17 ? R.string.greeting_afternoon : R.string.greeting_evening).toUpperCase(Locale.getDefault()));
         boolean is24 = android.text.format.DateFormat.is24HourFormat(this);
         clock.setText(new SimpleDateFormat(is24 ? "H:mm" : "h:mm", Locale.getDefault()).format(now.getTime()));
-        ampm.setText(is24 ? "" : (h < 12 ? "AM" : "PM"));
+        ampm.setText(is24 ? "" : new java.text.DateFormatSymbols(Locale.getDefault()).getAmPmStrings()[h < 12 ? 0 : 1]);
         date.setText(new SimpleDateFormat("EEEE  d MMMM", Locale.getDefault()).format(now.getTime()).toUpperCase(Locale.getDefault()));
     }
 
     private void updateWifi() {
-        String name = "Wi-Fi";
+        // Online/offline comes from ConnectivityManager: with Location off, Android 11 redacts WifiInfo
+        // (networkId -1, "<unknown ssid>") even while connected, so WifiInfo alone can't tell.
+        String name = getString(R.string.offline);
         try {
-            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
-            if (wm != null && wm.getConnectionInfo() != null) {
-                String s = wm.getConnectionInfo().getSSID();
-                if (s != null && !s.contains("unknown ssid")) name = s.replace("\"", "");
-                if (wm.getConnectionInfo().getNetworkId() == -1) name = "Offline";
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            android.net.NetworkCapabilities nc = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
+            if (nc != null) {
+                if (nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)) name = getString(R.string.ethernet);
+                else if (nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) {
+                    name = getString(R.string.wifi);
+                    WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                    String s = wm == null || wm.getConnectionInfo() == null ? null : wm.getConnectionInfo().getSSID();
+                    if (s != null && !s.contains("unknown ssid")) name = s.replace("\"", "");
+                } else name = getString(R.string.online);
             }
         } catch (SecurityException ignored) { }
         wifiPill.setText("◉  " + name);
