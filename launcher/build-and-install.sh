@@ -14,9 +14,15 @@ STOCK_LAUNCHER="${STOCK_LAUNCHER:-com.google.android.apps.tv.launcherx}"
 B=build
 
 rm -rf "$B" && mkdir -p "$B/gen" "$B/classes" "$B/dex"
+# Your own photos in my-wallpapers/ (git-ignored, 1920x1080 JPEGs) replace the default nature set.
+cp -R assets "$B/assets"
+if ls my-wallpapers/*.jpg >/dev/null 2>&1; then
+  rm -f "$B"/assets/wallpapers/*.jpg && cp my-wallpapers/*.jpg "$B/assets/wallpapers/"
+  echo "wallpapers: $(ls my-wallpapers/*.jpg | wc -l | tr -d ' ') from my-wallpapers/"
+fi
 "$BT/aapt2" compile --dir res -o "$B/res.zip"
 "$BT/aapt2" link -o "$B/base.apk" -I "$JAR" --manifest AndroidManifest.xml --java "$B/gen" \
-  -A assets --min-sdk-version 30 --target-sdk-version 30 "$B/res.zip"
+  -A "$B/assets" --min-sdk-version 30 --target-sdk-version 30 "$B/res.zip"
 javac -nowarn -Xlint:-options --release 11 -classpath "$JAR" -d "$B/classes" \
   $(find src "$B/gen" -name '*.java')
 "$BT/d8" --min-api 30 --lib "$JAR" --output "$B/dex" $(find "$B/classes" -name '*.class')
