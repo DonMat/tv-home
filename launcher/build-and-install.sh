@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17}"
 export PATH="$JAVA_HOME/bin:$PATH"
 SDK="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}"
-BT="$SDK/build-tools/34.0.0"
+BT="$SDK/build-tools/${BUILD_TOOLS:-34.0.0}"   # BUILD_TOOLS=35.0.0 if d8 34 crashes on JDK 21 class files
 JAR="$SDK/platforms/android-34/android.jar"
 # Google TV stock launcher; older Android TV sets use com.google.android.tvlauncher.
 STOCK_LAUNCHER="${STOCK_LAUNCHER:-com.google.android.apps.tv.launcherx}"
