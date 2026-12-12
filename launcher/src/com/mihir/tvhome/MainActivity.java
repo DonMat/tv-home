@@ -97,7 +97,9 @@ public class MainActivity extends Activity {
     private int glowColor = 0xFF3A3A3A;
     private ValueAnimator glowAnim;
     private int lastFocusedId = View.NO_ID;
-    private boolean resumed;  // true while the launcher is in front
+    // Set in onStop (another app covered the launcher), cleared at the end of onResume. onNewIntent can't
+    // use a "resumed" flag: Android always pauses the activity before delivering a new intent.
+    private boolean wasStopped;
     // Refreshes the network pill the moment the default network appears or goes. The Wi-Fi broadcast alone
     // can arrive before ConnectivityManager has a default network (e.g. right after boot), leaving "Offline".
     private final android.net.ConnectivityManager.NetworkCallback netCallback =
@@ -147,7 +149,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        resumed = true;
         IntentFilter tf = new IntentFilter(Intent.ACTION_TIME_TICK);
         tf.addAction(Intent.ACTION_TIME_CHANGED);
         tf.addAction(Intent.ACTION_TIMEZONE_CHANGED);
@@ -165,16 +166,22 @@ public class MainActivity extends Activity {
         // New photo on return if the current one has been up for the full interval.
         if (wallIndex < 0 || SystemClock.elapsedRealtime() - wallChangedAt >= WALLPAPER_INTERVAL_MS) nextWallpaper();
         else scheduleWallpaper(WALLPAPER_INTERVAL_MS - (SystemClock.elapsedRealtime() - wallChangedAt));
+        wasStopped = false;
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        resumed = false;
         handler.removeCallbacks(rotateWallpaper);
         unregisterReceiver(tick);
         ((android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCallback);
         if (inputsPopup != null) inputsPopup.dismiss();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        wasStopped = true;
     }
 
     @Override
@@ -188,7 +195,7 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         // Home pressed while already home: jump back to the first dock app.
         // Home pressed from inside an app also lands here (singleTask): keep the last tile then.
-        if (!resumed) return;
+        if (wasStopped) return;
         if (inputsPopup != null) inputsPopup.dismiss();
         if (!dockCards.isEmpty()) dockCards.get(0).requestFocus();
         scroll.smoothScrollTo(0, 0);
